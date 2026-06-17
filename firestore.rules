@@ -1,0 +1,52 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function role() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role;
+    }
+
+    match /users/{userId} {
+      allow read: if signedIn() && (request.auth.uid == userId || role() in ['staff', 'branch-manager', 'system-admin']);
+      allow write: if signedIn() && role() == 'system-admin';
+    }
+
+    match /branches/{branchId} {
+      allow read: if signedIn();
+      allow write: if signedIn() && role() in ['branch-manager', 'system-admin'];
+    }
+
+    match /services/{serviceId} {
+      allow read: if signedIn();
+      allow write: if signedIn() && role() in ['branch-manager', 'system-admin'];
+    }
+
+    match /appointments/{appointmentId} {
+      allow read, create, update: if signedIn();
+      allow delete: if signedIn() && role() in ['branch-manager', 'system-admin'];
+    }
+
+    match /tickets/{ticketId} {
+      allow read, create, update: if signedIn();
+      allow delete: if signedIn() && role() == 'system-admin';
+    }
+
+    match /notifications/{notificationId} {
+      allow read, update: if signedIn();
+      allow create: if signedIn() && role() in ['staff', 'branch-manager', 'system-admin'];
+    }
+
+    match /documents/{documentId} {
+      allow read, create, update: if signedIn();
+      allow delete: if signedIn() && role() in ['branch-manager', 'system-admin'];
+    }
+
+    match /staff_notes/{noteId} {
+      allow read, create, update: if signedIn() && role() in ['staff', 'branch-manager', 'system-admin'];
+    }
+  }
+}
